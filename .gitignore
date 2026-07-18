@@ -1,0 +1,12 @@
+.env
+.next/
+.next-medmesh/
+node_modules/
+data/*.sqlite
+data/*.sqlite-*
+data/uploads/
+prisma/*.db
+*.tsbuildinfo
+*.zip
+playwright-report/
+test-results/

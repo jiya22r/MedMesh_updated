@@ -1,0 +1,60 @@
+openapi: 3.1.0
+info:
+  title: MEDMESH REST API
+  version: 0.1.0
+  description: Synthetic-data demo API. Generated content is not a clinical diagnosis.
+servers: [{url: http://localhost:3000}]
+security: [{bearerAuth: []}]
+paths:
+  /api/auth/register: {post: {summary: Register patient, security: [], responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/auth/login: {post: {summary: Create session, security: [], responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/auth/refresh: {post: {summary: Refresh session, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/auth/logout: {post: {summary: Revoke session, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/auth/me: {get: {summary: Current identity, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/patients/me: {get: {summary: Patient profile, responses: {'200': {$ref: '#/components/responses/Envelope'}}}, patch: {summary: Update patient profile, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/patients/me/timeline: {get: {summary: Timeline with optional department/type/state filters, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/patients/me/medications: {get: {summary: Active medicines, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/patients/me/vaccinations: {get: {summary: Vaccination status with explicit missing-data state, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/patients/me/nutrition: {get: {summary: Source-labelled nutrition plan, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/patients/me/appointments: {get: {summary: Patient appointments, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/patients/me/consents: {get: {summary: Active patient consents, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/patients/me/documents: {post: {summary: Upload document metadata and extraction review, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/patients/me/correction-requests: {post: {summary: Request correction without overwriting verified record, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/patients/me/records/{id}/provenance: {get: {summary: Source, author, verification state, and revision metadata for a record, parameters: [{name: id, in: path, required: true, schema: {type: string}}], responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/staff/patients/{registrationNumber}: {get: {summary: Authorized patient lookup, parameters: [{name: registrationNumber, in: path, required: true, schema: {type: string}}], responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/staff/patients/{id}/records: {post: {summary: Doctor creates clinical record, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/staff/patients/{id}/prescriptions: {post: {summary: Doctor creates prescription, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/staff/patients/{id}/followups: {post: {summary: Create follow-up (reserved in demo), responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/staff/records/{id}/verify: {post: {summary: Doctor verifies extracted record, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/location/detect: {get: {summary: City-level IP fallback, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/location/manual-city: {post: {summary: Choose city manually, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/location/consent: {post: {summary: Grant GPS consent, responses: {'200': {$ref: '#/components/responses/Envelope'}}}, delete: {summary: Revoke GPS consent, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/location/precise: {post: {summary: Use consented coordinates, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/location/healthcare: {get: {summary: Search healthcare facilities, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/location/hospitals: {get: {summary: Search hospitals, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/location/pharmacies: {get: {summary: Search pharmacies, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/location/blood-banks: {get: {summary: Search blood banks (stock unknown unless sourced), responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/location/ambulances: {get: {summary: Search ambulance contacts; never dispatches, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/location/facilities/{id}: {get: {summary: Facility details, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/health-review: {post: {summary: Concurrent read-only complete health review, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/health-review/{id}: {get: {summary: Read saved review, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/health-review/{id}/activity: {get: {summary: Safe review activity trace, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/report-analysis: {post: {summary: Explain report with source, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/medication-check: {post: {summary: Deterministic medication safety check, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/specialist-recommendation: {post: {summary: Specialist suggestion, not diagnosis, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/reminders/propose: {post: {summary: Propose unconfirmed reminder, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/reminders/{id}/confirm: {post: {summary: Confirm reminder and receive ICS, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/appointments/request: {post: {summary: Request appointment; not confirmation, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/appointments/{id}/status: {patch: {summary: Staff updates appointment status, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/medicine-orders/request: {post: {summary: Create DEMO_REQUESTED order only, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/admin/audit: {get: {summary: Administrator audit browser, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/admin/provider-health: {get: {summary: Provider health and mock status, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/admin/departments: {post: {summary: Create department, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/admin/hospitals: {post: {summary: Create hospital, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+  /api/admin/staff-memberships: {post: {summary: Create staff membership, responses: {'200': {$ref: '#/components/responses/Envelope'}}}}
+components:
+  securitySchemes: {bearerAuth: {type: http, scheme: bearer, bearerFormat: session-token}}
+  schemas:
+    SuccessEnvelope: {type: object, required: [ok, data, correlationId], properties: {ok: {const: true}, data: {}, correlationId: {type: string, format: uuid}}}
+    ErrorEnvelope: {type: object, required: [ok, error], properties: {ok: {const: false}, error: {type: object, required: [code, message, correlationId], properties: {code: {type: string}, message: {type: string}, correlationId: {type: string}}}}}
+  responses: {Envelope: {description: Success or safe error envelope, content: {application/json: {schema: {oneOf: [{$ref: '#/components/schemas/SuccessEnvelope'}, {$ref: '#/components/schemas/ErrorEnvelope'}]}}}}}

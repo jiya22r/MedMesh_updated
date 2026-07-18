@@ -1,0 +1,514 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PATIENT
+  DOCTOR
+  HOSPITAL_ADMINISTRATOR
+  SYSTEM_ADMINISTRATOR
+}
+
+enum AccountStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum VerificationState {
+  DOCTOR_VERIFIED
+  HOSPITAL_UPLOADED
+  PATIENT_UPLOADED_UNVERIFIED
+  AI_EXTRACTED_AWAITING_VERIFICATION
+  IMPORTED_EXTERNAL
+  AI_EXPLANATION_NOT_CLINICAL_RECORD
+}
+
+model User {
+  id             String            @id
+  email          String            @unique
+  passwordHash   String
+  name           String
+  role           Role
+  status         AccountStatus     @default(ACTIVE)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  sessions       Session[]
+  patient        Patient?
+  doctorProfile  DoctorProfile?
+  memberships    StaffMembership[]
+  authoredRecords MedicalRecord[]  @relation("RecordAuthor")
+  revisions      RecordRevision[]  @relation("RevisionActor")
+  auditEvents    AuditEvent[]       @relation("AuditActor")
+  prescriptions Prescription[]     @relation("PrescriptionAuthor")
+}
+
+model Session {
+  id        String    @id
+  userId    String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model LoginAttemptCounter {
+  fingerprint String   @id
+  count       Int
+  resetAt     DateTime
+  updatedAt   DateTime @updatedAt
+}
+
+model Patient {
+  id                      String                 @id
+  userId                  String                 @unique
+  registrationNumber      String                 @unique
+  fullName                String
+  dob                     DateTime?
+  sex                     String                 @default("Prefer not to say")
+  bloodGroup              String                 @default("Unknown")
+  city                    String                 @default("")
+  address                 String                 @default("")
+  occupation              String                 @default("")
+  emergencyContact        String                 @default("")
+  accessibilityNeeds      String                 @default("")
+  communicationPreference String                 @default("IN_APP")
+  allergiesJson           String                 @default("[]")
+  conditionsJson          String                 @default("[]")
+  sensitivePinHash        String?
+  createdAt               DateTime               @default(now())
+  updatedAt               DateTime               @updatedAt
+  user                     User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  consents                 PatientConsent[]
+  locationPreference      LocationPreference?
+  locationConsentEvents   LocationConsentEvent[]
+  locationSearchGrants    LocationSearchGrant[]
+  encounters              Encounter[]
+  records                  MedicalRecord[]
+  documents               MedicalDocument[]
+  observations            Observation[]
+  conditions              Condition[]
+  allergies               Allergy[]
+  medications             Medication[]
+  prescriptions           Prescription[]
+  vaccinations            Vaccination[]
+  nutritionPlans          NutritionPlan[]
+  appointments            Appointment[]
+  reminders               Reminder[]
+  medicineOrders          MedicineOrderRequest[]
+  correctionRequests      CorrectionRequest[]
+  reviews                  HealthReview[]
+  followUps                FollowUp[]
+}
+
+model DoctorProfile {
+  id        String  @id
+  userId    String  @unique
+  specialty String?
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Hospital {
+  id           String            @id
+  name         String
+  city         String
+  metadata     String?
+  createdAt    DateTime          @default(now())
+  memberships  StaffMembership[]
+  records      MedicalRecord[]
+  appointments Appointment[]
+}
+
+model Department {
+  id                  String               @id
+  name                String               @unique
+  memberships         StaffMembership[]
+  records             MedicalRecord[]
+  appointments        Appointment[]
+  facilityDepartments FacilityDepartment[]
+}
+
+model StaffMembership {
+  id           String      @id
+  userId       String
+  hospitalId   String
+  departmentId String?
+  active       Boolean     @default(true)
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hospital     Hospital    @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, hospitalId, departmentId])
+  @@index([hospitalId])
+}
+
+model PatientConsent {
+  id        String   @id
+  patientId String
+  scope     String
+  granted   Boolean
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  patient   Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@unique([patientId, scope])
+}
+
+model LocationPreference {
+  id              String   @id
+  patientId       String   @unique
+  city            String?
+  mode            String   @default("MANUAL_CITY_REQUIRED")
+  gpsConsent      Boolean  @default(false)
+  retainPrecise   Boolean  @default(false)
+  latitude        Float?
+  longitude       Float?
+  updatedAt       DateTime @updatedAt
+  patient         Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+}
+
+model LocationConsentEvent {
+  id        String   @id
+  patientId String
+  action    String
+  createdAt DateTime @default(now())
+  patient   Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId, createdAt])
+}
+
+model LocationSearchGrant {
+  id        String   @id
+  patientId String
+  latitude  Float
+  longitude Float
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  patient   Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId, expiresAt])
+}
+
+model HealthcareFacility {
+  id                  String               @id
+  name                String
+  category            String
+  city                String
+  latitude            Float
+  longitude           Float
+  emergency           Boolean              @default(false)
+  wheelchair          Boolean              @default(false)
+  twentyFourHours     Boolean              @default(false)
+  phone               String
+  verification        String
+  stockStatus         String?
+  metadata            String               @default("{}")
+  facilityDepartments FacilityDepartment[]
+
+  @@index([city, category])
+}
+
+model FacilityDepartment {
+  id           String             @id
+  facilityId   String
+  departmentId String
+  facility     HealthcareFacility @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+  department   Department         @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+
+  @@unique([facilityId, departmentId])
+}
+
+model Encounter {
+  id         String   @id
+  patientId  String
+  occurredAt DateTime
+  payload    String
+  patient    Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+}
+
+model MedicalRecord {
+  id           String            @id
+  patientId    String
+  authorId     String?
+  hospitalId   String?
+  departmentId String?
+  state        VerificationState
+  type         String
+  title        String
+  occurredAt   DateTime
+  summary      String
+  source       String
+  payload      String            @default("{}")
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  patient      Patient           @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  author       User?             @relation("RecordAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  hospital     Hospital?         @relation(fields: [hospitalId], references: [id], onDelete: SetNull)
+  department   Department?       @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  documents    MedicalDocument[]
+  observations Observation[]
+  prescriptions Prescription[]
+  nutritionPlans NutritionPlan[]
+  corrections  CorrectionRequest[]
+  provenance   RecordProvenance?
+  revisions    RecordRevision[]
+
+  @@index([patientId, occurredAt])
+  @@index([hospitalId])
+}
+
+model MedicalDocument {
+  id               String   @id
+  patientId        String
+  recordId         String?
+  storageKey       String
+  originalFileName String
+  mimeType         String
+  sizeBytes        Int
+  storageProvider  String
+  extraction       String?
+  createdAt        DateTime @default(now())
+  patient          Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  record           MedicalRecord? @relation(fields: [recordId], references: [id], onDelete: SetNull)
+
+  @@index([patientId])
+}
+
+model Observation {
+  id         String        @id
+  patientId  String
+  recordId   String
+  code       String?
+  value      String
+  observedAt DateTime
+  patient    Patient       @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  record     MedicalRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+}
+
+model Condition {
+  id        String            @id
+  patientId String
+  name      String
+  state     VerificationState
+  patient   Patient           @relation(fields: [patientId], references: [id], onDelete: Cascade)
+}
+
+model Allergy {
+  id        String            @id
+  patientId String
+  substance String
+  state     VerificationState
+  patient   Patient           @relation(fields: [patientId], references: [id], onDelete: Cascade)
+}
+
+model Medication {
+  id        String   @id
+  patientId String
+  name      String
+  dose      String
+  frequency String
+  route     String
+  source    String
+  renalCaution Boolean @default(false)
+  nextDose  String?
+  active    Boolean  @default(true)
+  payload   String   @default("{}")
+  patient   Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  prescriptionItems PrescriptionItem[]
+  schedules MedicationSchedule[]
+  orders    MedicineOrderRequest[]
+
+  @@index([patientId, active])
+}
+
+model Prescription {
+  id        String   @id
+  patientId String
+  authorId  String
+  recordId  String?
+  issuedAt  DateTime
+  patient   Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  author    User     @relation("PrescriptionAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  record    MedicalRecord? @relation(fields: [recordId], references: [id], onDelete: SetNull)
+  items     PrescriptionItem[]
+}
+
+model PrescriptionItem {
+  id             String       @id
+  prescriptionId String
+  medicationId   String
+  dose           String
+  frequency      String
+  prescription   Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  medication     Medication   @relation(fields: [medicationId], references: [id], onDelete: Restrict)
+}
+
+model MedicationSchedule {
+  id           String      @id
+  medicationId String
+  repeatRule   String
+  active       Boolean     @default(true)
+  medication   Medication  @relation(fields: [medicationId], references: [id], onDelete: Cascade)
+  doseEvents   DoseEvent[]
+}
+
+model DoseEvent {
+  id          String             @id
+  scheduleId  String
+  scheduledAt DateTime
+  status      String
+  schedule    MedicationSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+}
+
+model Vaccination {
+  id         String            @id
+  patientId  String
+  name       String
+  receivedAt DateTime?
+  state      VerificationState
+  patient    Patient           @relation(fields: [patientId], references: [id], onDelete: Cascade)
+}
+
+model NutritionPlan {
+  id        String   @id
+  patientId String
+  recordId  String?
+  payload   String
+  patient   Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  record    MedicalRecord? @relation(fields: [recordId], references: [id], onDelete: SetNull)
+}
+
+model Appointment {
+  id           String      @id
+  patientId    String
+  hospitalId   String
+  departmentId String?
+  status       String
+  scheduledAt  DateTime?
+  note         String?
+  createdAt    DateTime    @default(now())
+  patient      Patient     @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  hospital     Hospital    @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  @@index([patientId])
+  @@index([hospitalId])
+}
+
+model Reminder {
+  id        String   @id
+  patientId String
+  title     String
+  at        DateTime
+  repeat    String
+  confirmed Boolean  @default(false)
+  payload   String   @default("{}")
+  createdAt DateTime @default(now())
+  patient   Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId])
+}
+
+model MedicineOrderRequest {
+  id           String   @id
+  patientId    String
+  medicationId String
+  quantity     Int
+  preference   String
+  status       String
+  payload      String   @default("{}")
+  createdAt    DateTime @default(now())
+  patient      Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  medication   Medication @relation(fields: [medicationId], references: [id], onDelete: Restrict)
+
+  @@index([patientId])
+}
+
+model FollowUp {
+  id           String   @id
+  patientId    String
+  department   String
+  dueAt        DateTime
+  status       String
+  createdById  String
+  patient      Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+}
+
+model CorrectionRequest {
+  id        String        @id
+  patientId String
+  recordId  String
+  status    String
+  detail    String
+  createdAt DateTime      @default(now())
+  patient   Patient       @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  record    MedicalRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+}
+
+model RecordProvenance {
+  id        String        @id
+  recordId  String        @unique
+  authorId  String?
+  source    String
+  metadata  String
+  record    MedicalRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+}
+
+model RecordRevision {
+  id        String        @id
+  recordId  String
+  actorId   String?
+  createdAt DateTime      @default(now())
+  payload   String
+  record    MedicalRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  actor     User?         @relation("RevisionActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([recordId, createdAt])
+}
+
+model AuditEvent {
+  id            String   @id
+  actorId       String?
+  action        String
+  correlationId String
+  metadata      String   @default("{}")
+  createdAt     DateTime @default(now())
+  actor         User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+}
+
+model ProviderHealthEvent {
+  id        String   @id
+  provider  String
+  status    String
+  live      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model HealthReview {
+  id            String                 @id
+  patientId     String
+  correlationId String
+  output        String
+  createdAt     DateTime               @default(now())
+  patient       Patient                @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  activity      HealthReviewActivity[]
+
+  @@index([patientId, createdAt])
+}
+
+model HealthReviewActivity {
+  id        String       @id
+  reviewId  String
+  action    String
+  createdAt DateTime     @default(now())
+  review    HealthReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+}
